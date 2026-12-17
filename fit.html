@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Мой фитнес</title>
+<style>
+  :root{--bg:#0f0f12;--card:#1c1c22;--muted:#8e8e98;--text:#f2f2f7;--accent:#ff9500;--green:#30d158;--red:#ff453a;--border:#2c2c35}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Arial,sans-serif;background:var(--bg);color:var(--text);padding-bottom:90px}
+  header{padding:18px 16px 8px;font-size:22px;font-weight:700}
+  .tabs{position:fixed;bottom:0;left:0;right:0;display:flex;background:#15151a;border-top:1px solid var(--border);padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
+  .tabs button{flex:1;background:none;border:none;color:var(--muted);font-size:10px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0}
+  .tabs button.active{color:var(--accent)}
+  .tabs .ico{font-size:18px}
+  main{padding:0 14px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:14px;margin:12px 0}
+  h2{font-size:16px;margin:0 0 10px}
+  label{display:block;font-size:13px;color:var(--muted);margin:8px 0 4px}
+  input,select{width:100%;background:#26262e;border:1px solid var(--border);color:var(--text);border-radius:10px;padding:12px;font-size:16px}
+  .row{display:flex;gap:8px}
+  .row>*{flex:1}
+  .btn{width:100%;background:var(--accent);color:#111;border:none;border-radius:12px;padding:14px;font-size:16px;font-weight:700;margin-top:12px}
+  .btn.sec{background:#2c2c35;color:var(--text)}
+  .btn.danger{background:#3a1f22;color:#ff453a}
+  .ex{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border)}
+  .ex:last-child{border-bottom:none}
+  .ex-name{font-weight:600;font-size:15px}
+  .ex-meta{color:var(--muted);font-size:13px}
+  .muted{color:var(--muted);font-size:13px}
+  .big{font-size:28px;font-weight:700}
+  .green{color:var(--green)}
+  .red{color:var(--red)}
+  .week{border-left:3px solid var(--accent);padding-left:10px;margin:10px 0}
+  .progress{height:8px;background:#2c2c35;border-radius:4px;overflow:hidden;margin-top:6px}
+  .progress>div{height:100%;background:var(--green)}
+  .daypick{display:flex;gap:8px;margin:10px 0}
+  .daypick button{flex:1;background:#26262e;border:1px solid var(--border);color:var(--text);border-radius:10px;padding:10px;font-size:14px}
+  .daypick button.active{background:var(--accent);color:#111;border-color:var(--accent);font-weight:700}
+  .ex-input{width:70px;padding:6px;font-size:14px;text-align:center}
+  .stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+  .stat{background:#26262e;border-radius:12px;padding:10px;text-align:center}
+  .stat .v{font-size:20px;font-weight:700}
+  .stat .l{font-size:11px;color:var(--muted);margin-top:3px}
+  canvas{width:100%;height:160px;display:block;margin-top:8px}
+  .del{background:none;border:none;color:#ff453a;font-size:18px;padding:4px 8px}
+  .meas-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .meas-grid label{margin-top:0}
+  .meas-row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);font-size:14px}
+  .meas-row:last-child{border-bottom:none}
+  .subtab{display:flex;gap:8px;margin-bottom:10px}
+  .subtab button{flex:1;background:#26262e;border:1px solid var(--border);color:var(--text);border-radius:10px;padding:10px;font-size:14px}
+  .subtab button.active{background:var(--accent);color:#111;border-color:var(--accent);font-weight:700}
+  .quote-box{background:#26262e;border-radius:14px;padding:22px 16px;text-align:center;font-size:18px;line-height:1.4;font-style:italic;min-height:90px;display:flex;align-items:center;justify-content:center}
+  .toast{position:fixed;bottom:100px;left:50%;transform:translateX(-50%);background:var(--green);color:#111;padding:10px 18px;border-radius:20px;font-weight:600;opacity:0;transition:.3s;pointer-events:none;z-index:10}
+  .toast.show{opacity:1}
+</style>
+</head>
+<body>
+<header id="title">Тренировка</header>
+<main id="app"></main>
+<nav class="tabs">
+  <button data-tab="workout" class="active"><span class="ico">🏋️</span>Трен.</button>
+  <button data-tab="body"><span class="ico">📏</span>Замеры</button>
+  <button data-tab="summary"><span class="ico">📊</span>Итоги</button>
+  <button data-tab="motivation"><span class="ico">🔥</span>Мотив.</button>
+</nav>
+<div class="toast" id="toast"></div>
+
+<script>
+const LS_KEY='myfit_v1';
+const PLANS={
+  1:[
+    {name:"Болгарские выпады", sets:2, reps:12},
+    {name:"Тяга гантелей к поясу", sets:2, reps:12},
+    {name:"Ягодичный мост на 1 ноге", sets:2, reps:12},
+    {name:"Тяга 1 гантели к поясу", sets:2, reps:12},
+    {name:"Рывки бедром", sets:2, reps:12}
+  ],
+  3:[
+    {name:"Глубокий выпад назад", sets:2, reps:8},
+    {name:"Отжимания от пола", sets:2, reps:10},
+    {name:"Журавль", sets:2, reps:12},
+    {name:"Махи в сторону", sets:2, reps:12},
+    {name:"Приседания в колодец", sets:2, reps:15},
+    {name:"Скручивания на полу", sets:2, reps:25}
+  ],
+  5:[
+    {name:"Болгарские выпады", sets:2, reps:8},
+    {name:"Тяга 1 гантели к поясу", sets:2, reps:12},
+    {name:"Румынская тяга у стены", sets:2, reps:15},
+    {name:"Боковые отведения", sets:2, reps:8},
+    {name:"Фроги", sets:2, reps:12},
+    {name:"Разгибание из-за головы", sets:2, reps:12}
+  ]
+};
+const MEAS_KEYS=[
+  {k:'weight', n:'Вес (кг)', required:true},
+  {k:'waist', n:'Талия'},
+  {k:'belly', n:'Живот'},
+  {k:'chest', n:'Грудь'},
+  {k:'shoulders', n:'Плечи'},
+  {k:'hips', n:'Бёдра'},
+  {k:'lowerBelly', n:'Низ живота'},
+  {k:'leg', n:'1 нога'}
+];
+const DEFAULT_QUOTES=[
+  "Я делаю это для себя и своего здоровья.",
+  "Маленький шаг сегодня — это всё равно шаг вперёд.",
+  "Моё тело не идеально, но оно становится сильнее.",
+  "Я не обязана быть идеальной, я обязана продолжать.",
+  "Тяжело — не значит невозможно.",
+  "Скучно, но полезно. Буду делать скучное.",
+  "Сегодня я выбираю себя.",
+  "Прогресс важнее совершенства."
+];
+
+let state=load();
+let tab='workout';
+let subTab='weeks';
+let selectedDate=today();
+let currentQuote='';
+
+function load(){
+  try{
+    const s=JSON.parse(localStorage.getItem(LS_KEY))||defaultState();
+    if(!s.workouts) s.workouts=[];
+    if(!s.weights) s.weights=[];
+    if(!s.customPlans) s.customPlans={};
+    if(!s.measurements) s.measurements=[];
+    if(!s.quotes) s.quotes=[...DEFAULT_QUOTES];
+    return s;
+  }catch(e){return defaultState()}
+}
+function defaultState(){return {workouts:[],weights:[],customPlans:{},measurements:[],quotes:[...DEFAULT_QUOTES]};}
+function save(){localStorage.setItem(LS_KEY,JSON.stringify(state));}
+function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),1600);}
+function today(){return new Date().toISOString().slice(0,10);}
+function fmtDate(d){const dt=new Date(d+'T00:00:00');return dt.toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit'});}
+function weekStart(d){const dt=new Date(d+'T00:00:00');const day=(dt.getDay()+6)%7;dt.setDate(dt.getDate()-day);return dt.toISOString().slice(0,10);}
+function monthKey(d){return d.slice(0,7);}
+function avg(arr){return arr.length?arr.reduce((a,b)=>a+b,0)/arr.length:0;}
+
+function getPlanForDow(dow){
+  if(state.customPlans[dow]) return state.customPlans[dow];
+  return PLANS[dow]||null;
+}
+function getPlanForDate(d){
+  const dow=new Date(d+'T00:00:00').getDay();
+  return getPlanForDow(dow);
+}
+function getWorkout(d){
+  let w=state.workouts.find(x=>x.date===d);
+  const plan=getPlanForDate(d);
+  if(!w && plan){
+    w={date:d, items:plan.map(p=>({name:p.name,sets:p.sets,reps:p.reps,weight:0,done:false}))};
+    state.workouts.push(w);
+  }
+  return w;
+}
+
+function render(){
+  const app=document.getElementById('app');
+  const titles={workout:'Тренировка',body:'Замеры',summary:'Итоги',motivation:'Мотивация'};
+  document.getElementById('title').textContent=titles[tab];
+
+  if(tab==='workout') app.innerHTML=renderWorkout();
+  if(tab==='body'){app.innerHTML=renderBody(); drawChart();}
+  if(tab==='summary') app.innerHTML=renderSummary();
+  if(tab==='motivation') app.innerHTML=renderMotivation();
+
+  document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
+  bind();
+}
+
+function renderWorkout(){
+  const d=selectedDate;
+  const dt=new Date(d+'T00:00:00');
+  const dow=dt.getDay();
+  const dayNames={1:'Понедельник',3:'Среда',5:'Пятница'};
+  const planned=[1,3,5].includes(dow);
+  const w=planned?getWorkout(d):state.workouts.find(x=>x.date===d);
+  const items=w?w.items:[];
+  const plan=getPlanForDow(dow);
+
+  return `
+    <div class="card">
+      <h2>Выбрать день</h2>
+      <label>Дата</label>
+      <input id="wDatePick" type="date" value="${d}" onchange="selectedDate=this.value;render()">
+      <div class="daypick">
+        ${[1,3,5].map(x=>`<button class="${dow===x?'active':''}" onclick="pickDay(${x})">${dayNames[x].slice(0,3)}</button>`).join('')}
+      </div>
+      <div class="muted">${planned?dayNames[dow]+' — плановая тренировка':'Это не Пн/Ср/Пт (комплекса нет)'}</div>
+    </div>
+
+    <div class="card">
+      <h2>${planned?dayNames[dow]:'Тренировка'} — ${fmtDate(d)}</h2>
+      ${items.length?items.map((it,i)=>`
+        <div class="ex">
+          <div style="flex:1">
+            <div class="ex-name">${it.name}</div>
+            <div class="ex-meta">${it.sets}×${it.reps}</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px">
+            <input class="ex-input" type="number" step="0.5" min="0" value="${it.weight}" onchange="setWeight(${i},this.value)" title="вес, кг">
+            <input type="checkbox" ${it.done?'checked':''} onchange="toggleDone(${i},this.checked)" style="width:22px;height:22px;accent-color:#30d158">
+          </div>
+        </div>`).join(''):'<p class="muted">Для этого дня упражнений нет</p>'}
+      ${items.length?`<button class="btn" onclick="saveWorkout()">Сохранить результат</button>`:''}
+    </div>
+
+    ${planned?`
+    <div class="card">
+      <h2>Изменить упражнения на ${dayNames[dow]}</h2>
+      <div class="muted" style="margin-bottom:8px">Изменения применятся ко всем тренировкам этого дня недели</div>
+      ${plan.map((p,i)=>`
+        <div class="ex">
+          <div style="flex:1">
+            <input value="${p.name}" onchange="editPlanName(${dow},${i},this.value)" style="padding:8px;font-size:14px">
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;margin-left:8px">
+            <input class="ex-input" type="number" min="1" value="${p.sets}" onchange="editPlanSets(${dow},${i},this.value)" title="подходы">
+            <span class="muted">×</span>
+            <input class="ex-input" type="number" min="1" value="${p.reps}" onchange="editPlanReps(${dow},${i},this.value)" title="повторы">
+            <button class="del" onclick="delPlanItem(${dow},${i})">✕</button>
+          </div>
+        </div>`).join('')}
+      <label>Новое упражнение</label>
+      <div class="row">
+        <input id="newPlanName" placeholder="Название">
+        <input id="newPlanSets" type="number" value="2" min="1" style="max-width:70px">
+        <input id="newPlanReps" type="number" value="12" min="1" style="max-width:70px">
+      </div>
+      <button class="btn sec" onclick="addPlanItem(${dow})">+ Добавить упражнение</button>
+      <button class="btn danger" onclick="resetPlan(${dow})">Сбросить к стандартному плану</button>
+    </div>`:''}
+  `;
+}
+
+function pickDay(targetDow){
+  const now=new Date();
+  const diff=(targetDow-now.getDay()+7)%7;
+  now.setDate(now.getDate()+diff);
+  selectedDate=now.toISOString().slice(0,10);
+  render();
+}
+function setWeight(i,v){
+  const w=state.workouts.find(x=>x.date===selectedDate);
+  if(w&&w.items[i]){w.items[i].weight=+v;save();}
+}
+function toggleDone(i,val){
+  const w=state.workouts.find(x=>x.date===selectedDate);
+  if(w&&w.items[i]){w.items[i].done=val;save();}
+}
+function saveWorkout(){save();toast('Сохранено');render();}
+
+function ensureCustom(dow){
+  if(!state.customPlans[dow]) state.customPlans[dow]=JSON.parse(JSON.stringify(PLANS[dow]));
+}
+function editPlanName(dow,i,v){ensureCustom(dow);state.customPlans[dow][i].name=v;save();}
+function editPlanSets(dow,i,v){ensureCustom(dow);state.customPlans[dow][i].sets=+v;save();}
+function editPlanReps(dow,i,v){ensureCustom(dow);state.customPlans[dow][i].reps=+v;save();}
+function delPlanItem(dow,i){ensureCustom(dow);state.customPlans[dow].splice(i,1);save();render();}
+function addPlanItem(dow){
+  ensureCustom(dow);
+  const name=document.getElementById('newPlanName').value.trim();
+  const sets=+document.getElementById('newPlanSets').value;
+  const reps=+document.getElementById('newPlanReps').value;
+  if(!name)return;
+  state.customPlans[dow].push({name,sets,reps});
+  save();render();
+}
+function resetPlan(dow){
+  delete state.customPlans[dow];
+  save();render();
+}
+
+// --- BODY / MEASUREMENTS ---
+function getWeightStats(){
+  const arr=[...state.weights].sort((a,b)=>a.date<b.date?-1:1);
+  if(!arr.length) return {arr:[],start:null,current:null,totalDiff:null,avg7:null,diff7:null,diff30:null,trend:null};
+
+  const start=arr[0].value;
+  const current=arr[arr.length-1].value;
+  const totalDiff=current-start;
+
+  const last7=state.weights.filter(w=>new Date(w.date)>=new Date(Date.now()-7*864e5)).map(w=>w.value);
+  const prev7=state.weights.filter(w=>{
+    const t=new Date(w.date);
+    return t>=new Date(Date.now()-14*864e5) && t<new Date(Date.now()-7*864e5);
+  }).map(w=>w.value);
+  const avg7=last7.length?avg(last7):null;
+  const diff7=(last7.length&&prev7.length)?avg(last7)-avg(prev7):null;
+
+  const now30=state.weights.filter(w=>new Date(w.date)>=new Date(Date.now()-30*864e5)).map(w=>w.value);
+  const prev30=state.weights.filter(w=>{
+    const t=new Date(w.date);
+    return t>=new Date(Date.now()-60*864e5) && t<new Date(Date.now()-30*864e5);
+  }).map(w=>w.value);
+  const diff30=(now30.length&&prev30.length)?avg(now30)-avg(prev30):null;
+
+  let trend=null;
+  if(arr.length>=3){
+    const pts=arr.slice(-10);
+    const n=pts.length;
+    const xs=pts.map((_,i)=>i);
+    const ys=pts.map(p=>p.value);
+    const mx=avg(xs), my=avg(ys);
+    let num=0, den=0;
+    xs.forEach((x,i)=>{num+=(x-mx)*(ys[i]-my);den+=(x-mx)*(x-mx);});
+    trend=den?num/den:0;
+  }
+  return {arr,start,current,totalDiff,avg7,diff7,diff30,trend};
+}
+
+function drawChart(){
+  const c=document.getElementById('wChart');
+  if(!c) return;
+  const ctx=c.getContext('2d');
+  const arr=[...state.weights].sort((a,b)=>a.date<b.date?-1:1).slice(-30);
+  const W=c.width=c.clientWidth*2, H=c.height=160*2;
+  ctx.clearRect(0,0,W,H);
+  if(arr.length<2) return;
+  const vals=arr.map(a=>a.value);
+  const min=Math.min(...vals)-0.5, max=Math.max(...vals)+0.5;
+  const pad=30;
+  const x=i=>pad+(W-pad*2)*i/(arr.length-1);
+  const y=v=>H-pad-(H-pad*2)*(v-min)/(max-min);
+  ctx.strokeStyle='#2c2c35';ctx.lineWidth=2;
+  for(let g=0;g<4;g++){const yy=pad+(H-pad*2)*g/3;ctx.beginPath();ctx.moveTo(pad,yy);ctx.lineTo(W-pad,yy);ctx.stroke();}
+  ctx.strokeStyle='#ff9500';ctx.lineWidth=4;ctx.beginPath();
+  arr.forEach((a,i)=>{const xx=x(i),yy=y(a.value);i?ctx.lineTo(xx,yy):ctx.moveTo(xx,yy);});
+  ctx.stroke();
+  ctx.fillStyle='#30d158';
+  arr.forEach((a,i)=>{ctx.beginPath();ctx.arc(x(i),y(a.value),6,0,Math.PI*2);ctx.fill();});
+}
+
+function getMeasDynamics(){
+  const arr=[...state.measurements].sort((a,b)=>a.date<b.date?-1:1);
+  const res={};
+  MEAS_KEYS.forEach(m=>{
+    const vals=arr.filter(x=>x[m.k]!==undefined && x[m.k]!==null && x[m.k]!=='').map(x=>({date:x.date,v:+x[m.k]}));
+    if(!vals.length){res[m.k]={last:null,diffPrev:null};return;}
+    const last=vals[vals.length-1];
+    const prev=vals.length>1?vals[vals.length-2]:null;
+    res[m.k]={last:last.v,diffPrev:prev?last.v-prev.v:null};
+  });
+  return res;
+}
+
+function renderBody(){
+  const st=getWeightStats();
+  const sortedW=[...state.weights].sort((a,b)=>a.date<b.date?1:-1);
+  const sortedM=[...state.measurements].sort((a,b)=>a.date<b.date?1:-1);
+  const dyn=getMeasDynamics();
+  const sign=v=>v>0?'+':'';
+  return `
+    <div class="card">
+      <h2>Прогресс веса</h2>
+      ${st.arr.length?`
+        <div class="stat-grid">
+          <div class="stat"><div class="v">${st.start.toFixed(1)}</div><div class="l">Старт, кг</div></div>
+          <div class="stat"><div class="v">${st.current.toFixed(1)}</div><div class="l">Сейчас, кг</div></div>
+          <div class="stat"><div class="v ${st.totalDiff<=0?'green':'red'}">${sign(st.totalDiff)}${st.totalDiff.toFixed(1)}</div><div class="l">Общий итог, кг</div></div>
+          <div class="stat"><div class="v">${st.avg7?st.avg7.toFixed(1):'—'}</div><div class="l">Средний за 7 дней</div></div>
+          <div class="stat"><div class="v ${st.diff7!==null?(st.diff7<=0?'green':'red'):''}">${st.diff7!==null?sign(st.diff7)+st.diff7.toFixed(1):'—'}</div><div class="l">За 7 дней, кг</div></div>
+          <div class="stat"><div class="v ${st.diff30!==null?(st.diff30<=0?'green':'red'):''}">${st.diff30!==null?sign(st.diff30)+st.diff30.toFixed(1):'—'}</div><div class="l">За 30 дней, кг</div></div>
+        </div>
+        ${st.trend!==null?`<div class="muted" style="margin-top:8px">Тренд: <b class="${st.trend<0?'green':st.trend>0?'red':''}">${st.trend<0?'вниз 👍':st.trend>0?'вверх':'стабильно'}</b></div>`:''}
+        <canvas id="wChart"></canvas>
+        <div class="muted" style="text-align:center">Последние ${Math.min(30,st.arr.length)} записей</div>
+      `:'<p class="muted">Пока нет данных. Добавьте первый замер ниже.</p>'}
+    </div>
+
+    <div class="card">
+      <h2>Новый замер (вес + обхваты)</h2>
+      <div class="muted" style="margin-bottom:8px">Вес обязателен, обхваты — по желанию. Лучше утром натощак.</div>
+      <label>Дата</label>
+      <input id="mDate" type="date" value="${today()}">
+      <div class="meas-grid">
+        ${MEAS_KEYS.map(m=>`
+          <div>
+            <label>${m.n}${m.required?' *':''}</label>
+            <input id="m_${m.k}" type="number" step="0.1" ${m.required?'required':''} placeholder="${m.required?'70.0':''}">
+          </div>`).join('')}
+      </div>
+      <button class="btn" onclick="addMeasurement()">Сохранить</button>
+    </div>
+
+    <div class="card">
+      <h2>Динамика замеров</h2>
+      ${MEAS_KEYS.some(m=>dyn[m.k].last!==null)?MEAS_KEYS.map(m=>{
+        const d=dyn[m.k];
+        if(d.last===null) return '';
+        return `<div class="meas-row">
+          <span>${m.n}</span>
+          <span><b>${d.last.toFixed(1)}</b>
+            ${d.diffPrev!==null?`<span class="${d.diffPrev<=0?'green':'red'}"> (${sign(d.diffPrev)}${d.diffPrev.toFixed(1)})</span>`:''}
+          </span>
+        </div>`;
+      }).join(''):'<p class="muted">Пока нет замеров</p>'}
+    </div>
+
+    <div class="card">
+      <h2>История замеров</h2>
+      ${sortedM.length?sortedM.map(m=>`
+        <div style="padding:10px 0;border-bottom:1px solid var(--border)">
+          <div style="display:flex;justify-content:space-between">
+            <b>${fmtDate(m.date)}</b>
+            <button style="background:none;border:none;color:#ff453a;font-size:18px" onclick="delMeas('${m.date}')">✕</button>
+          </div>
+          <div class="muted" style="margin-top:4px">
+            ${MEAS_KEYS.filter(k=>m[k.k]!==undefined&&m[k.k]!=='').map(k=>`${k.n}: ${m[k.k]}`).join(' • ')}
+          </div>
+        </div>`).join(''):'<p class="muted">Нет записей</p>'}
+    </div>
+
+    <div class="card">
+      <h2>История веса</h2>
+      ${sortedW.length?sortedW.map(w=>`<div class="ex"><span>${fmtDate(w.date)}</span><span>${w.value} кг <button style="background:none;border:none;color:#ff453a;font-size:18px" onclick="delWeight('${w.date}')">✕</button></span></div>`).join(''):'<p class="muted">Нет записей</p>'}
+    </div>
+  `;
+}
+
+function addMeasurement(){
+  const date=document.getElementById('mDate').value;
+  const w=+document.getElementById('m_weight').value;
+  if(!date||!w){toast('Введите вес');return;}
+  const rec={date, weight:w};
+  MEAS_KEYS.forEach(m=>{
+    if(m.k==='weight')return;
+    const el=document.getElementById('m_'+m.k);
+    if(el&&el.value!=='') rec[m.k]=+el.value;
+  });
+  state.measurements=state.measurements.filter(x=>x.date!==date);
+  state.measurements.push(rec);
+
+  state.weights=state.weights.filter(x=>x.date!==date);
+  state.weights.push({date,value:w});
+
+  save();toast('Сохранено');render();
+}
+function delMeas(date){
+  state.measurements=state.measurements.filter(x=>x.date!==date);
+  save();render();
+}
+function delWeight(date){
+  state.weights=state.weights.filter(w=>w.date!==date);
+  save();render();
+}
+
+// --- SUMMARY ---
+function renderSummary(){
+  const byWeek={};
+  state.workouts.forEach(w=>{
+    const isDone=w.items.length && w.items.every(i=>i.done);
+    const k=weekStart(w.date);
+    byWeek[k]=byWeek[k]||{count:0};
+    if(isDone) byWeek[k].count++;
+  });
+  const weightsByWeek={};
+  state.weights.forEach(w=>{
+    const k=weekStart(w.date);
+    weightsByWeek[k]=weightsByWeek[k]||[];
+    weightsByWeek[k].push(w.value);
+  });
+  const weekKeys=[...new Set([...Object.keys(byWeek),...Object.keys(weightsByWeek)])].sort().reverse();
+
+  const byMonth={};
+  state.workouts.forEach(w=>{
+    const isDone=w.items.length && w.items.every(i=>i.done);
+    const k=monthKey(w.date);
+    byMonth[k]=byMonth[k]||{count:0};
+    if(isDone) byMonth[k].count++;
+  });
+  const wByMonth={};
+  state.weights.forEach(w=>{
+    const k=monthKey(w.date);
+    wByMonth[k]=wByMonth[k]||[];
+    wByMonth[k].push(w.value);
+  });
+  const monthKeys=[...new Set([...Object.keys(byMonth),...Object.keys(wByMonth)])].sort().reverse();
+
+  return `
+    <div class="card">
+      <div class="subtab">
+        <button class="${subTab==='weeks'?'active':''}" onclick="subTab='weeks';render()">Недели</button>
+        <button class="${subTab==='months'?'active':''}" onclick="subTab='months';render()">Месяцы</button>
+      </div>
+
+      ${subTab==='weeks'?`
+        <h2>Тренировки по неделям (цель 3)</h2>
+        ${weekKeys.length?weekKeys.map(k=>{
+          const c=byWeek[k]?byWeek[k].count:0;
+          const ws=weightsByWeek[k]||[];
+          return `<div class="week">
+            <div><b>Неделя с ${fmtDate(k)}</b></div>
+            <div class="muted">Тренировок: ${c}/3</div>
+            <div class="progress"><div style="width:${Math.min(100,c/3*100)}%"></div></div>
+            <div class="muted" style="margin-top:6px">${ws.length?'Средний вес: '+avg(ws).toFixed(1)+' кг':'Вес не записан'}</div>
+          </div>`;
+        }).join(''):'<p class="muted">Пока нет данных</p>'}
+      `:`
+        <h2>Итоги по месяцам</h2>
+        ${monthKeys.length?monthKeys.map(k=>{
+          const c=byMonth[k]?byMonth[k].count:0;
+          const ws=wByMonth[k]||[];
+          const min=ws.length?Math.min(...ws):null;
+          const max=ws.length?Math.max(...ws):null;
+          const diff=ws.length>1?(ws[ws.length-1]-ws[0]).toFixed(1):null;
+          return `<div class="week">
+            <div><b>${new Date(k+'-01').toLocaleDateString('ru-RU',{month:'long',year:'numeric'})}</b></div>
+            <div class="muted">Тренировок: ${c}</div>
+            <div class="muted">${ws.length?'Вес: '+min.toFixed(1)+'–'+max.toFixed(1)+' кг'+(diff?' (динамика '+diff+' кг)':''):'Вес не записан'}</div>
+          </div>`;
+        }).join(''):'<p class="muted">Пока нет данных</p>'}
+      `}
+    </div>
+
+    <div class="card">
+      <h2>Экспорт / Импорт</h2>
+      <button class="btn sec" onclick="exportData()">Сохранить в файл</button>
+      <label>Загрузить из файла</label>
+      <input type="file" id="importFile" accept=".json">
+    </div>
+  `;
+}
+
+// --- MOTIVATION ---
+function randomQuote(){
+  const arr=state.quotes&&state.quotes.length?state.quotes:DEFAULT_QUOTES;
+  return arr[Math.floor(Math.random()*arr.length)];
+}
+function renderMotivation(){
+  if(!currentQuote) currentQuote=randomQuote();
+  return `
+    <div class="card">
+      <h2>Фраза дня</h2>
+      <div class="quote-box">«${currentQuote}»</div>
+      <button class="btn" onclick="currentQuote=randomQuote();render()">Другая фраза</button>
+      <button class="btn sec" onclick="hintQuote()">Подсказать</button>
+    </div>
+
+    <div class="card">
+      <h2>Добавить свою фразу</h2>
+      <label>Фраза</label>
+      <input id="newQuote" placeholder="Например: Я сильнее, чем думаю">
+      <button class="btn sec" onclick="addQuote()">+ Сохранить фразу</button>
+    </div>
+
+    <div class="card">
+      <h2>Мои фразы (${state.quotes.length})</h2>
+      ${state.quotes.length?state.quotes.map((q,i)=>`
+        <div class="ex">
+          <span style="flex:1;font-size:14px">${q}</span>
+          <button class="del" onclick="delQuote(${i})">✕</button>
+        </div>`).join(''):'<p class="muted">Пока пусто — добавьте первую фразу</p>'}
+    </div>
+  `;
+}
+function hintQuote(){
+  const el=document.getElementById('newQuote');
+  if(el){el.value=randomQuote();el.focus();}
+}
+function addQuote(){
+  const v=document.getElementById('newQuote').value.trim();
+  if(!v)return;
+  state.quotes.push(v);
+  save();toast('Фраза добавлена');render();
+}
+function delQuote(i){
+  state.quotes.splice(i,1);
+  save();render();
+}
+
+function bind(){
+  document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render();});
+  const imp=document.getElementById('importFile');
+  if(imp) imp.onchange=e=>{
+    const f=e.target.files[0]; if(!f)return;
+    const r=new FileReader();
+    r.onload=()=>{try{state=JSON.parse(r.result);if(!state.customPlans)state.customPlans={};if(!state.measurements)state.measurements=[];if(!state.quotes)state.quotes=[...DEFAULT_QUOTES];save();toast('Загружено');render();}catch(x){toast('Ошибка файла')}};
+    r.readAsText(f);
+  };
+}
+
+function exportData(){
+  const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='myfit-backup.json';
+  a.click();
+}
+
+render();
+</script>
+</body>
+</html>
